@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Static auditors silently return "clean" on dist-only npm packages</title>
+<meta name="description" content="Measured: three of five real npm tarballs publish only dist/, and scanners that skip that directory report zero files found instead of an error.">
+</head><body>
+<h1>Static auditors silently return "clean" on dist-only npm packages</h1>
+<p>Measured 2026-12-13 on five real tarballs unpacked from the npm registry, Node v24.14.0.</p>
+<h2>The failure mode</h2>
+<p>A scanner with <code>dist</code> in its skip list reports <code>filesScanned: 0</code> for a package that ships only compiled output. Depending on the tool this surfaces either as an empty report or as a passing grade &mdash; in both cases the reader is told nothing is wrong, when in fact nothing was read.</p>
+<h2>Same tool, two versions, same tarballs</h2>
+<table border="1" cellpadding="4">
+<tr><th>package</th><th>published shape</th><th>v0.1.0</th><th>v0.1.1</th></tr>
+<tr><td>express@4.21.2</td><td>source</td><td>12 files, good</td><td>12 files, good</td></tr>
+<tr><td>minimatch@9.0.5</td><td>dist only</td><td><b>0 files, empty</b></td><td>24 files, avgCC 4.38</td></tr>
+<tr><td>semver@7.6.3</td><td>source</td><td>48 files, poor</td><td>48 files, poor</td></tr>
+<tr><td>lru-cache@10.2.0</td><td>dist only</td><td><b>0 files, empty</b></td><td>4 files, avgCC 3.36</td></tr>
+<tr><td>glob@10.3.10</td><td>dist only</td><td><b>0 files, empty</b></td><td>29 files, avgCC 2.93</td></tr>
+</table>
+<p>The two source-published packages produce byte-identical numbers across both versions, so the fix widens coverage without moving existing results. The three dist-only packages went from an empty report to a full one, flagged <code>softDirFallback: true</code>.</p>
+<h2>How to avoid it in your own tooling</h2>
+<ul>
+<li>Split the skip list. <code>node_modules</code>, <code>.git</code> are hard skips; <code>dist</code>, <code>build</code>, <code>out</code> are soft &mdash; skip them only if a sibling source tree exists.</li>
+<li>Treat <code>filesScanned == 0</code> as an error, never as a clean result.</li>
+<li>Print which directories were scanned, so a reader can tell "no problems" from "nothing looked at".</li>
+</ul>
+<p>Reproduce: <code>npm pack minimatch@9.0.5 &amp;&amp; tar xf minimatch-9.0.5.tgz</code>, then point any scanner at <code>package/dist</code>.</p>
+</body></html>
