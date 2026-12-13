@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>What static import scanning misses when auditing unused dependencies</title><meta name="description" content="Measured false-positive rates when auditing unused dependencies in a pnpm monorepo with plain import scanning."></head><body>
+<h1>What static import scanning misses when auditing unused dependencies</h1>
+<p>Measured on a real pnpm monorepo: 27 manifests, 322 declared dependencies, 940 dependency verdicts.</p>
+<h2>Why "no import found" is not "unused"</h2>
+<ul>
+<li><code>@types/*</code> packages are resolved by TypeScript by bare module name and never imported directly.</li>
+<li>Toolchain packages (eslint plugins, babel presets, loaders) are invoked by short name from <code>package.json</code> scripts or tool config files.</li>
+<li>Storybook addons live in dot-directories (<code>.storybook/</code>) that naive scanners skip.</li>
+<li>Workspace catalog version declarations are not usage evidence.</li>
+</ul>
+<h2>Measured distribution</h2>
+<p>USED 352, type/test-only 77, used via toolchain 137, config-only 96, cross-package-only 123, UNUSED 155.</p>
+<h2>Candidate "move to the declaring child package" lists are low precision</h2>
+<p>Of 27 such candidates, only 9 (33%) survived a specifier-level recheck; 18 could not be confirmed, and 11 of those were plain false positives.</p>
+<p>Real examples: <code>react-table</code> was "found" in code that actually imports <code>@tanstack/react-table</code>; <code>nx</code> was "found" only as text inside npm scripts.</p>
+<h2>Practical rule</h2>
+<p>Treat static output as a candidate list. Confirm each line by hand, and never automate deletion from it.</p>
+<p><a href="https://github.com/zxixi1270-cmd/zerodep-audit-kit">zerodep-audit-kit</a> — zero-dependency CLI auditors for JavaScript/TypeScript projects.</p>
+</body></html>
