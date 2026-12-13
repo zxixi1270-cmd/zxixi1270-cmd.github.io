@@ -1,1 +1,12 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>zerodep tooling notes</title><meta name="description" content="Notes on zero-dependency static auditing tools for JavaScript projects."></head><body><h1>zerodep tooling notes</h1><p>Field notes on static dependency/ReDoS/complexity auditing for Node.js projects.</p><ul><li><a href="https://github.com/zxixi1270-cmd/zerodep-audit-kit">zerodep-audit-kit</a> — 17 zero-dependency CLI auditors (complexity, cycles, ReDoS, unused deps, TLS, JSONL, SQLite).</li></ul></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Find unused dependencies in npm and pnpm projects — measured notes</title><meta name="description" content="Field notes on how to find unused dependencies in npm and pnpm projects, why static scans produce false positives, and how to detect circular dependencies and dist-only blind spots."><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<h1>Find unused dependencies — measured notes</h1>
+<p>These are field notes from running static audits on real npm packages and on a pnpm monorepo with 27 manifests and 322 declared dependencies. Nothing here is theoretical: every number was produced by a run you can repeat.</p>
+<ul>
+<li><a href="unused-deps.html">How to find unused dependencies in npm and pnpm projects</a> — and why a plain import scan is not trustworthy enough to drive <code>npm uninstall</code>. Measured: 155 still-unexplained entries out of 940 verdicts; candidate "move to child package" lists were only 33% precise.</li>
+<li><a href="circular-dependency-detector.html">Circular dependency detector for JavaScript</a> — what it finds on five published packages, including the one real 2-file cycle in <code>semver</code>.</li>
+<li><a href="dist-only-blindspot.html">Dependency audit blind spot: packages that ship only <code>dist/</code></a> — three of five popular packages returned an empty report before the directory-skip rule was fixed.</li>
+</ul>
+<h2>Dependency hygiene in one sentence</h2>
+<p>A dependency audit is useful only if every "unused" line has a stated reason. <code>@types/*</code> packages, eslint plugins, babel presets and storybook addons are all "never imported" by construction — they are resolved by name from <code>tsconfig.json</code>, <code>package.json</code> scripts, or tool config files.</p>
+<p>Tooling: <a href="https://github.com/zxixi1270-cmd/zerodep-audit-kit">zerodep-audit-kit</a> — 17 zero-dependency CLI auditors (complexity, cycles, ReDoS, unused deps, TLS, JSONL, SQLite).</p>
+</body></html>
