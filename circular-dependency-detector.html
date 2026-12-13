@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Circular dependency detector for JavaScript — what it actually finds on 5 published packages</title><meta name="description" content="A circular dependency detector run on express, minimatch, semver, lru-cache and glob: how many cycles each package has, the exact cycle path in semver, and why counting cycles is not a quality score."><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<h1>Circular dependency detector for JavaScript projects</h1>
+<p>A circular dependency detector builds the <code>require</code>/<code>import</code> graph and reports strongly connected components. That part is easy. The hard part is deciding whether a reported cycle is a defect.</p>
+
+<h2>Measured on five published npm packages</h2>
+<table>
+<tr><th>Package</th><th>Files scanned</th><th>Internal edges</th><th>Cycles</th></tr>
+<tr><td>express 4.21.2</td><td>12</td><td>16</td><td>0</td></tr>
+<tr><td>minimatch 9.0.5</td><td>24</td><td>24</td><td>0</td></tr>
+<tr><td>semver 7.6.3</td><td>48</td><td>124</td><td><strong>1</strong></td></tr>
+<tr><td>lru-cache 10.2.0</td><td>4</td><td>0</td><td>0</td></tr>
+<tr><td>glob 10.3.10</td><td>30</td><td>41</td><td>0</td></tr>
+</table>
+
+<h2>The one real cycle: semver <code>comparator.js</code> &harr; <code>range.js</code></h2>
+<p>Verified by hand, not just by the tool's output:</p>
+<ul>
+<li><code>classes/comparator.js:141</code> has <code>require('./range')</code>, and calls <code>new Range(...)</code> at lines 86 and 91.</li>
+<li><code>classes/range.js:219</code> has <code>require('./comparator')</code>, and calls <code>new Comparator(...)</code> at line 152.</li>
+</ul>
+<p>So the edge exists in both directions and both sides are called at runtime — this is a genuine mutual recursion, not a false positive from a type-only import. It is also deliberate: parsing a range needs comparators, and a comparator can contain a range. Reporting it is correct; "fixing" it is not.</p>
+
+<h2>Why cycle count is not a quality score</h2>
+<p>Four of the five packages have zero cycles, and none of them were written with a cycle detector in hand. A cycle count is useful as a <em>map</em> — it tells you where the module boundaries are soft — and useless as a grade. A single 2-file cycle that mirrors the domain model is cheaper to keep than to break.</p>
+
+<h2>What the detector actually resolves</h2>
+<ul>
+<li>Relative specifiers only (<code>./x</code>, <code>../x</code>), with <code>.js</code>/<code>.mjs</code>/<code>.cjs</code>/<code>.ts</code> and <code>/index.*</code> resolution.</li>
+<li>Dynamic <code>import()</code> and <code>require()</code> with a literal argument; template literals are skipped.</li>
+<li>Packages that ship only <code>dist/</code>: the default skip list used to contain <code>dist</code>, so <code>minimatch</code> and <code>lru-cache</code> first reported 0 files. After the fallback fix they report 24 and 4 files respectively.</li>
+</ul>
+
+<h2>Reproduce</h2>
+<pre><code>npm i -g github:zxixi1270-cmd/zerodep-audit-kit
+npm pack semver@7.6.3 &amp;&amp; tar xf semver-7.6.3.tgz
+dep_cycle '{"root":"package","detail":true}'</code></pre>
+<p><a href="https://github.com/zxixi1270-cmd/zerodep-audit-kit">zerodep-audit-kit</a> — zero-dependency CLI auditors for JavaScript/TypeScript projects. <a href="./">All notes</a>.</p>
+</body></html>
