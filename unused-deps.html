@@ -1,19 +1,42 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>What static import scanning misses when auditing unused dependencies</title><meta name="description" content="Measured false-positive rates when auditing unused dependencies in a pnpm monorepo with plain import scanning."></head><body>
-<h1>What static import scanning misses when auditing unused dependencies</h1>
-<p>Measured on a real pnpm monorepo: 27 manifests, 322 declared dependencies, 940 dependency verdicts.</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>How to find unused dependencies in npm and pnpm projects (measured false positives)</title><meta name="description" content="A practical npm unused dependencies check on a real pnpm monorepo: 27 manifests, 322 declared packages, 940 verdicts — and why you should not run npm remove unused packages from static output."><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<h1>How to find unused dependencies in npm and pnpm projects</h1>
+<p>Measured on a real pnpm monorepo: 27 manifests, 322 declared dependencies, 940 dependency verdicts. Every number below came from one run; the reproduce command is at the bottom.</p>
+
+<h2>The npm unused dependencies check, in three steps</h2>
+<ol>
+<li>Parse every <code>package.json</code> in the workspace and collect the declared dependency names.</li>
+<li>Scan source files for <em>exact specifiers</em>: <code>require('x')</code>, <code>from 'x'</code>, <code>import('x')</code>, plus <code>tsconfig.json</code> <code>types</code> arrays and tool config files. Match <code>x</code> or <code>x/...</code>, never a bare substring.</li>
+<li>Treat the result as a <strong>candidate list</strong>. Anything the scan cannot explain must be listed with a reason, not deleted.</li>
+</ol>
+
 <h2>Why "no import found" is not "unused"</h2>
 <ul>
-<li><code>@types/*</code> packages are resolved by TypeScript by bare module name and never imported directly.</li>
+<li><code>@types/*</code> packages are resolved by TypeScript by bare module name and are never imported directly, so they are invisible to import scanning unless <code>tsconfig.json</code> lists them explicitly.</li>
 <li>Toolchain packages (eslint plugins, babel presets, loaders) are invoked by short name from <code>package.json</code> scripts or tool config files.</li>
-<li>Storybook addons live in dot-directories (<code>.storybook/</code>) that naive scanners skip.</li>
+<li>Storybook addons live in dot-directories (<code>.storybook/</code>) that naive scanners skip. Ignoring those files flips an entire bucket of toolchain packages from "used" to "unused" in one step.</li>
 <li>Workspace catalog version declarations are not usage evidence.</li>
 </ul>
+
 <h2>Measured distribution</h2>
 <p>USED 352, type/test-only 77, used via toolchain 137, config-only 96, cross-package-only 123, UNUSED 155.</p>
+<p>Read that last number carefully: <strong>155 entries where no import, config reference or toolchain call was found</strong>. It is not 155 removable packages. For a monorepo of this shape most of the residue is type packages and toolchain plugins whose invocation the scanner cannot see.</p>
+
+<h2>Do not run "npm remove unused packages" on this output</h2>
+<p>Two real false positives from earlier versions of the same scanner, both caught by hand:</p>
+<ul>
+<li><code>react-table</code> was reported as unused because code imported <code>@tanstack/react-table</code> — a different package whose name contains the string.</li>
+<li><code>nx</code> was reported as used because the string appeared inside an npm script body.</li>
+</ul>
+<p>Both are one-line <code>grep</code> checks for a human and both would have removed a working dependency from an automated script.</p>
+
 <h2>Candidate "move to the declaring child package" lists are low precision</h2>
-<p>Of 27 such candidates, only 9 (33%) survived a specifier-level recheck; 18 could not be confirmed, and 11 of those were plain false positives.</p>
-<p>Real examples: <code>react-table</code> was "found" in code that actually imports <code>@tanstack/react-table</code>; <code>nx</code> was "found" only as text inside npm scripts.</p>
-<h2>Practical rule</h2>
+<p>Of 27 such candidates, only 9 (33%) survived a specifier-level recheck. The other 18 could not be confirmed at all; 7 of those fall into known blind-spot categories (<code>@types/react</code>, <code>ts-loader</code>, <code>raw-loader</code>, <code>ts-jest</code>), and the rest have no reference anywhere in the repository. Treat that output as a to-do list to verify, not a patch.</p>
+
+<h2>Dependency hygiene rule</h2>
 <p>Treat static output as a candidate list. Confirm each line by hand, and never automate deletion from it.</p>
+
+<h2>Reproduce</h2>
+<pre><code>npm i -g github:zxixi1270-cmd/zerodep-audit-kit
+unused_deps '{"root":".","detail":true}'</code></pre>
 <p><a href="https://github.com/zxixi1270-cmd/zerodep-audit-kit">zerodep-audit-kit</a> — zero-dependency CLI auditors for JavaScript/TypeScript projects.</p>
 </body></html>
